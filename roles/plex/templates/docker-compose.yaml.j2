@@ -104,6 +104,7 @@ services:
       - "/etc/plex/services/kopia/logs:/app/logs"
       - "/etc/plex/services/kopia/tmp:/tmp:shared"
       - "/etc/plex/backup_restore:/backup_restore"
+      - "/etc/plex:/data:ro"
     command:
       - server
       - start
@@ -111,6 +112,7 @@ services:
       - --insecure
       # we already have authelia for this
       - --without-password
+      - --allow-extremely-dangerous-unauthenticated-server-on-the-network
       - --address=0.0.0.0:51515
       - --metrics-listen-addr=0.0.0.0:51516
     networks:

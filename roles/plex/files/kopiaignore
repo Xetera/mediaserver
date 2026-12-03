@@ -1,0 +1,6 @@
+/services/tunarr
+**/Cache
+**/cache
+**/logs
+**/Logs
+**/Backups

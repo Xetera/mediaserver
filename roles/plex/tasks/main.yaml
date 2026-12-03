@@ -48,6 +48,13 @@
     owner: "root"
     mode: "0644"
 
+- name: Deploy kopia ignore rules
+  ansible.builtin.copy:
+    src: kopiaignore
+    dest: /etc/plex/.kopiaignore
+    owner: "{{ unprivileged_user }}"
+    mode: "0644"
+
 - name: Deploy Docker Compose files for plex stack
   ansible.builtin.template:
     src: "{{ item.src }}"
