@@ -22,7 +22,7 @@ services:
       TZ: "{{ timezone }}"
     volumes:
       - /etc/plex/services/sonarr:/config
-      - "{{ nfs.target }}:/data"
+      - "{{ nfs.target }}:/data:rslave"
     restart: always
     labels:
       traefik.enable: true
@@ -48,7 +48,7 @@ services:
       TZ: "{{ timezone }}"
     volumes:
       - /etc/plex/services/radarr:/config
-      - "{{ nfs.target }}:/data"
+      - "{{ nfs.target }}:/data:rslave"
     restart: always
     labels:
       traefik.enable: true
@@ -99,7 +99,7 @@ services:
       TZ: "{{ timezone }}"
     volumes:
       - /etc/plex/services/bazarr:/config
-      - /mnt/storage:/data
+      - "{{ nfs.target }}:/data:rslave"
     restart: always
     labels:
       traefik.enable: true
@@ -213,7 +213,7 @@ services:
       KOMETA_NO_MISSING: False
     volumes:
       - /etc/plex/services/kometa:/config
-      - /mnt/storage:/media
+      - "{{ nfs.target }}:/media:rslave"
     restart: unless-stopped
     networks:
       arr:

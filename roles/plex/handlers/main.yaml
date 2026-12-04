@@ -48,3 +48,7 @@
     state: restarted
     files:
       - arr.docker-compose.yaml
+
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true

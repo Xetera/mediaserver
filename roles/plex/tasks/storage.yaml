@@ -1,14 +1,52 @@
 # code: language=ansible
-- name: Ensure storage directory exists
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: "{{ unprivileged_user }}"
-    group: "1000"
-    mode: "0744"
-  loop:
-    - "{{ nfs.target }}"
-    - "/mnt/temp_downloads"
+- name: Guard the NFS mountpoints
+  block:
+    - name: Create a view of /mnt without its submounts
+      ansible.builtin.file:
+        path: /run/mnt-underlay
+        state: directory
+        mode: "0700"
+
+    - name: Bind-mount /mnt non-recursively so the raw mountpoint directories are reachable
+      ansible.builtin.command: mount --bind /mnt /run/mnt-underlay
+      changed_when: false
+
+    - name: Remove empty leftover directories from the raw mountpoints
+      ansible.builtin.command: find /run/mnt-underlay/{{ item }} -mindepth 1 -maxdepth 1 -type d -empty -delete
+      loop:
+        - "{{ nfs.target | basename }}"
+        - temp_downloads
+      changed_when: false
+
+    - name: Look for data written underneath the mountpoints while they were unmounted
+      ansible.builtin.find:
+        paths:
+          - "/run/mnt-underlay/{{ nfs.target | basename }}"
+          - /run/mnt-underlay/temp_downloads
+        file_type: any
+        hidden: true
+      register: stray_mountpoint_data
+
+    - name: Refuse to guard the mountpoints while stray data sits underneath them
+      ansible.builtin.fail:
+        msg: "Move or delete these before continuing: {{ stray_mountpoint_data.files | map(attribute='path') | list }}"
+      when: stray_mountpoint_data.matched > 0
+
+    - name: Make the raw mountpoint directories root-owned and immutable
+      ansible.builtin.file:
+        path: "/run/mnt-underlay/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+        attributes: "+i"
+      loop:
+        - "{{ nfs.target | basename }}"
+        - temp_downloads
+  always:
+    - name: Drop the /mnt view
+      ansible.builtin.command: umount /run/mnt-underlay
+      changed_when: false
 
 - name: Add/Update NFS mount entry in /etc/fstab
   ansible.posix.mount:
@@ -16,7 +54,7 @@
     path: "{{ item.path }}"
     fstype: nfs4
     opts: "{{ item.opts }}"
-    state: mounted
+    state: present
     dump: "0"
     passno: "0"
   loop:
@@ -26,6 +64,38 @@
     - src: "{{ nfs.server }}:/temp_downloads"
       path: "/mnt/temp_downloads"
       opts: "{{ nfs.options }}"
+
+- name: Reload systemd so the automount units exist
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Start NFS automounts
+  ansible.builtin.systemd_service:
+    name: "{{ item.unit }}"
+    state: started
+  when: item.path not in (ansible_facts.mounts | map(attribute='mount'))
+  loop:
+    - unit: mnt-storage.automount
+      path: "{{ nfs.target }}"
+    - unit: mnt-temp_downloads.automount
+      path: /mnt/temp_downloads
+
+- name: Ensure docker drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    mode: "0755"
+
+- name: Start docker only after the NFS automounts are armed
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/nfs-automount.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      After=remote-fs.target mnt-storage.automount mnt-temp_downloads.automount
+  notify: Reload systemd
 
 - name: Ensure storage layout exists
   ansible.builtin.file:

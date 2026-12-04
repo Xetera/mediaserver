@@ -74,6 +74,12 @@ authelia:
     username: "username"
     password: "password"
     sender: "Sender <noreply@example.com>"
+nfs:
+  server: "192.168.100.2"
+  # the path mounted from
+  path: "/mnt/nfs"
+  target: "/mnt/storage"
+  options: "defaults,_netdev,hard,actimeo=0,rsize=65536,wsize=65536,timeo=60,noauto,x-systemd.automount,x-systemd.mount-timeout=30,x-systemd.idle-timeout=0"
 tls:
   lets_encrypt_email: "change+acme@me.com"
   # optional. Files are assumed to be discoverable by ansible (eg: no prefixing /files needed)
