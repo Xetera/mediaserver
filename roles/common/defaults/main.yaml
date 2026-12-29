@@ -1,0 +1,2 @@
+unattended_upgrades_automatic_reboot: true
+unattended_upgrades_automatic_reboot_time: "05:00"

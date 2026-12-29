@@ -181,6 +181,8 @@ services:
       - /etc/plex/services/wizarr/wizard:/data/wizard_steps
     environment:
       TZ: "{{ timezone }}"
+      TRUST_PROXY_HEADERS: "true"
+      PROXY_FIX_X_FOR: 2
     networks:
       wizarr:
       arr:

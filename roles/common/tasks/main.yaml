@@ -38,6 +38,18 @@
     group: root
     mode: "0644"
 
+- name: Configure unattended upgrade reboots
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-reboot
+    content: |
+      Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "{{ unattended_upgrades_automatic_reboot | lower }}";
+      Unattended-Upgrade::Automatic-Reboot-Time "{{ unattended_upgrades_automatic_reboot_time }}";
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Upgrade all packages
   ansible.builtin.apt:
     upgrade: true

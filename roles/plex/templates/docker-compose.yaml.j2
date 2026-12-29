@@ -38,6 +38,7 @@ services:
       - "--metrics.prometheus.entrypoint=metrics"
       - "--entrypoints.websecure.address=:443"
       - "--entrypoints.websecure.asDefault=true"
+      - "--entrypoints.websecure.forwardedHeaders.trustedIPs={{ cloudflare_ip_ranges | join(',') }}"
       - "--providers.file.directory=/etc/traefik/dynamic_config"
       - "--providers.file.watch=true"
     volumes:
