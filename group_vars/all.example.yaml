@@ -3,3 +3,8 @@ cloudflare:
   zone: mysite.com
   email: me@mysite.com
   dns_api_token: "change-me"
+netdata_stream_api_key: "generate-with-uuidgen"
+netdata_claim_token: ""
+netdata_claim_rooms: ""
+pushover_token: ""
+pushover_user: ""

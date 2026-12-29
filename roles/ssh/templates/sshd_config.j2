@@ -1,0 +1,13 @@
+Include /etc/ssh/sshd_config.d/*.conf
+PermitRootLogin {{ ssh.permit_root_login | default('prohibit-password') }}
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+UsePAM yes
+MaxAuthTries 5
+LoginGraceTime 30
+X11Forwarding no
+PrintMotd no
+AcceptEnv LANG LC_*
+Subsystem sftp /usr/lib/openssh/sftp-server

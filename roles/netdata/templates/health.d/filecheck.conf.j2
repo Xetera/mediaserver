@@ -1,0 +1,13 @@
+ template: filecheck_dir_existence_state
+       on: filecheck.dir_existence_status
+    class: Availability
+     type: System
+component: File system
+     calc: $not_exist
+    units: status
+    every: 10s
+     crit: $this != nan AND $this == 1
+    delay: up 1m down 5m
+  summary: Directory ${label:dir_path} unreachable
+     info: ${label:dir_path} does not exist or cannot be accessed, the NFS mount is probably gone
+       to: sysadmin

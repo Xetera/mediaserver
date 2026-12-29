@@ -14,8 +14,40 @@ networks:
     external: true
   tautulli:
     external: true
+  socket-proxy:
+    external: true
 
 services:
+  socket-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    container_name: socket-proxy
+    restart: unless-stopped
+    user: "65534:{{ getent_group.docker[1] }}"
+    mem_limit: 64M
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    command:
+      - "-loglevel=info"
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=traefik"
+      - '-allowGET=/v1\..{1,2}/(version|containers/.*|events.*)'
+      - "-allowHEAD=/_ping"
+      - "-allowhealthcheck"
+      - "-watchdoginterval=3600"
+      - "-stoponwatchdog"
+      - "-shutdowngracetime=5"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      socket-proxy:
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 2
   traefik:
     image: traefik:v3.8.3
     container_name: traefik
@@ -30,6 +62,7 @@ services:
       - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
       - "--entrypoints.metrics.address=:81"
       - "--providers.docker=true"
+      - "--providers.docker.endpoint=tcp://socket-proxy:2375"
       - "--providers.docker.exposedbydefault=false"
       - "--accesslog=true"
       - "--ping=true"
@@ -41,10 +74,13 @@ services:
       - "--entrypoints.websecure.forwardedHeaders.trustedIPs={{ cloudflare_ip_ranges | join(',') }}"
       - "--providers.file.directory=/etc/traefik/dynamic_config"
       - "--providers.file.watch=true"
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /etc/plex/services/traefik:/etc/traefik
     networks:
+      socket-proxy:
       tautulli:
       authelia:
       arr:

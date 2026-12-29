@@ -1,0 +1,6 @@
+jobs:
+  - name: local
+    include:
+{% for unit in netdata.systemd_units %}
+      - '{{ unit }}'
+{% endfor %}

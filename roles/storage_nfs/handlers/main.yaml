@@ -1,0 +1,20 @@
+- name: Stop rpcbind
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    name: rpcbind.service
+    state: stopped
+
+- name: Restart rpcbind socket
+  ansible.builtin.systemd_service:
+    name: rpcbind.socket
+    state: restarted
+
+- name: Start rpcbind
+  ansible.builtin.systemd_service:
+    name: rpcbind.service
+    state: started
+
+- name: Restart nfs server
+  ansible.builtin.systemd_service:
+    name: nfs-server.service
+    state: restarted

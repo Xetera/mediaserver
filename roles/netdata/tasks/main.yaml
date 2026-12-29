@@ -1,0 +1,93 @@
+- name: Check for an existing static install
+  ansible.builtin.stat:
+    path: /opt/netdata/etc/netdata/.environment
+  register: netdata_static
+
+- name: Check for an existing native install
+  ansible.builtin.stat:
+    path: /etc/netdata/netdata.conf
+  register: netdata_native
+
+- name: Set netdata prefix
+  ansible.builtin.set_fact:
+    netdata_prefix: "{{ '/opt/netdata' if netdata_static.stat.exists else '' }}"
+
+- name: Download kickstart installer
+  ansible.builtin.get_url:
+    url: https://get.netdata.cloud/kickstart.sh
+    dest: /usr/local/src/netdata-kickstart.sh
+    mode: "0755"
+
+- name: Install netdata
+  ansible.builtin.command: >
+    /usr/local/src/netdata-kickstart.sh
+    --non-interactive --nightly-channel --disable-telemetry --dont-wait
+  when: not (netdata_static.stat.exists or netdata_native.stat.exists)
+  changed_when: true
+
+- name: Deploy streaming config
+  ansible.builtin.template:
+    src: stream.conf.j2
+    dest: "{{ netdata_prefix }}/etc/netdata/stream.conf"
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: Restart netdata
+
+- name: Deploy alert notification config
+  ansible.builtin.template:
+    src: health_alarm_notify.conf.j2
+    dest: "{{ netdata_prefix }}/etc/netdata/health_alarm_notify.conf"
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: Restart netdata
+
+- name: Install smartmontools
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+  when: netdata.smart | default(false)
+
+- name: Deploy collector configs
+  ansible.builtin.template:
+    src: "go.d/{{ item.name }}.conf.j2"
+    dest: "{{ netdata_prefix }}/etc/netdata/go.d/{{ item.name }}.conf"
+    owner: root
+    group: netdata
+    mode: "0640"
+  when: item.enabled
+  loop:
+    - { name: systemdunits, enabled: "{{ netdata.systemd_units is defined }}" }
+    - { name: filecheck, enabled: "{{ netdata.check_dirs is defined }}" }
+    - { name: smartctl, enabled: "{{ netdata.smart | default(false) }}" }
+  notify: Restart netdata
+
+- name: Deploy alert definitions
+  ansible.builtin.template:
+    src: "health.d/{{ item.name }}.conf.j2"
+    dest: "{{ netdata_prefix }}/etc/netdata/health.d/{{ item.name }}.conf"
+    owner: root
+    group: netdata
+    mode: "0640"
+  when: item.enabled
+  loop:
+    - { name: systemdunits, enabled: "{{ netdata.systemd_units is defined }}" }
+    - { name: filecheck, enabled: "{{ netdata.check_dirs is defined }}" }
+    - { name: smartctl, enabled: "{{ netdata.smart | default(false) }}" }
+  notify: Restart netdata
+
+- name: Check claim state
+  ansible.builtin.stat:
+    path: "{{ netdata_prefix }}/var/lib/netdata/cloud.d/claimed_id"
+  register: netdata_claimed
+
+- name: Claim node to Netdata Cloud
+  ansible.builtin.command: >
+    /usr/local/src/netdata-kickstart.sh
+    --non-interactive --claim-only
+    --claim-token {{ netdata_claim_token }}
+    --claim-rooms {{ netdata_claim_rooms }}
+  when: netdata_claim_token | default('') != '' and not netdata_claimed.stat.exists
+  changed_when: true
+  no_log: true

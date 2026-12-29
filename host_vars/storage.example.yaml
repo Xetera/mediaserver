@@ -11,6 +11,8 @@ ssh:
   user_name: sshname
   host_name: "same as host.name"
   public_key_to_add: "ssh-ed25519 yourpublickey"
+  password_hash: "$6$generate-with-openssl-passwd-6"
+  permit_root_login: prohibit-password
 qbittorrent:
   # sabnzbd uses the default port
   webui_port: 8081
@@ -60,3 +62,16 @@ nftables:
     - "6881"
 nat:
   enabled: false
+netdata:
+  stream_role: child
+  parent: "192.168.100.1:19999"
+  smart: true
+  systemd_units:
+    - nfs-server.service
+    - docker.service
+    - tailscaled.service
+    - nftables.service
+    - netdata.service
+    - ssh.service
+    - fail2ban.service
+    - zfs*.service

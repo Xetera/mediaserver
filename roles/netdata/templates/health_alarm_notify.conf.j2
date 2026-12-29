@@ -1,0 +1,8 @@
+SEND_EMAIL="NO"
+{% if netdata.stream_role == 'parent' and pushover_token | default('') != '' %}
+SEND_PUSHOVER="YES"
+PUSHOVER_APP_TOKEN="{{ pushover_token }}"
+DEFAULT_RECIPIENT_PUSHOVER="{{ pushover_user }}"
+{% else %}
+SEND_PUSHOVER="NO"
+{% endif %}

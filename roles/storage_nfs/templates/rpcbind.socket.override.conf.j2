@@ -1,0 +1,11 @@
+[Socket]
+ListenStream=
+ListenDatagram=
+FreeBind=true
+ListenStream=/run/rpcbind.sock
+ListenStream=127.0.0.1:111
+ListenDatagram=127.0.0.1:111
+ListenStream=[::1]:111
+ListenDatagram=[::1]:111
+ListenStream={{ host.private_ip }}:111
+ListenDatagram={{ host.private_ip }}:111

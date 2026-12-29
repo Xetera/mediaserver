@@ -1,0 +1,17 @@
+{% for kind in ['service', 'mount', 'automount'] %}
+ template: systemd_{{ kind }}_unit_failed_state
+       on: systemd.{{ kind }}_unit_state
+    class: Availability
+     type: System
+component: Systemd units
+chart labels: unit_name=*
+     calc: $failed
+    units: state
+    every: 10s
+     warn: $this != nan AND $this == 1
+    delay: down 5m multiplier 1.5 max 1h
+  summary: systemd {{ kind }} ${label:unit_name} failed
+     info: systemd {{ kind }} unit ${label:unit_name} is in the failed state
+       to: sysadmin
+
+{% endfor %}

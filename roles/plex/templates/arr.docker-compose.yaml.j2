@@ -222,6 +222,7 @@ services:
       kometa:
   plexautolanguages:
     image: remirigal/plex-auto-languages:v1.2.3
+    restart: unless-stopped
     environment:
       PLEX_URL: "{{ plex.internal_url }}"
       PLEX_TOKEN: "{{ plex.token }}"
@@ -232,6 +233,7 @@ services:
       - /etc/plex/services/plexautolanguages:/config
   plexanisync:
     image: rickdb/plexanisync:1.4
+    restart: unless-stopped
     environment:
       PLEX_SECTION: "Anime"
       PLEX_URL: "{{ plex.internal_url }}"

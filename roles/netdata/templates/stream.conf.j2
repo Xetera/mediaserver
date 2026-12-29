@@ -1,0 +1,14 @@
+{% if netdata.stream_role == 'parent' %}
+[stream]
+    enabled = no
+
+[{{ netdata_stream_api_key }}]
+    type = api
+    enabled = yes
+    allow from = {{ netdata.stream_allow_from | default('*') }}
+{% else %}
+[stream]
+    enabled = yes
+    destination = {{ netdata.parent }}
+    api key = {{ netdata_stream_api_key }}
+{% endif %}

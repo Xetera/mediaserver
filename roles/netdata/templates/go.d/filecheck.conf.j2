@@ -1,0 +1,8 @@
+jobs:
+  - name: nfs_mounts
+    dirs:
+      collect_dir_size: no
+      include:
+{% for dir in netdata.check_dirs %}
+        - '{{ dir }}'
+{% endfor %}

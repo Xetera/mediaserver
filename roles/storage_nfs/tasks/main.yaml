@@ -1,0 +1,48 @@
+- name: Create rpcbind socket override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/rpcbind.socket.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Bind rpcbind to loopback and the private network only
+  ansible.builtin.template:
+    src: rpcbind.socket.override.conf.j2
+    dest: /etc/systemd/system/rpcbind.socket.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Stop rpcbind
+    - Restart rpcbind socket
+    - Start rpcbind
+    - Restart nfs server
+
+- name: Serve NFSv4 only
+  ansible.builtin.copy:
+    src: nfsd.conf
+    dest: /etc/nfs.conf.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart nfs server
+
+- name: Disable statd, only used by NFSv3 locking
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop:
+    - rpc-statd.service
+    - rpc-statd-notify.service
+
+- name: Make export roots traversable for monitoring
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /mnt/nfs
+    - /temp_downloads

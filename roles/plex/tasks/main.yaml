@@ -9,6 +9,9 @@
 - name: Install packages
   ansible.builtin.include_tasks: packages.yaml
 
+- name: Disable rpcbind
+  ansible.builtin.include_tasks: rpcbind.yaml
+
 - name: Storage config
   ansible.builtin.include_tasks: storage.yaml
 
@@ -41,19 +44,17 @@
   with_fileglob:
     - "scripts/*"
 
-- name: Copy docker daemon config
-  ansible.builtin.copy:
-    src: "daemon.json"
-    dest: "/etc/docker/daemon.json"
-    owner: "root"
-    mode: "0644"
-
 - name: Deploy kopia ignore rules
   ansible.builtin.copy:
     src: kopiaignore
     dest: /etc/plex/.kopiaignore
     owner: "{{ unprivileged_user }}"
     mode: "0644"
+
+- name: Look up the docker group
+  ansible.builtin.getent:
+    database: group
+    key: docker
 
 - name: Deploy Docker Compose files for plex stack
   ansible.builtin.template:

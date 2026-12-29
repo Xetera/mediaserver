@@ -17,6 +17,9 @@
       tags:
         - tailscale
       when: "tailscale_auth_key is defined"
+    - role: netdata
+      tags:
+        - netdata
 
 # this is real slow huh
 # - name: Configure cloudflare
@@ -36,6 +39,14 @@
     - storage
   become: true
   gather_facts: true
+  vars:
+    docker_daemon_options:
+      log-driver: local
+      log-opts:
+        max-size: "10m"
+        max-file: "5"
+      live-restore: true
+      no-new-privileges: true
   roles:
     - role: geerlingguy.docker
       tags:
@@ -49,6 +60,15 @@
     - role: storage_docker
       tags:
         - storage_docker
+
+- name: Configure NFS on storage
+  hosts: storage
+  become: true
+  gather_facts: false
+  roles:
+    - role: storage_nfs
+      tags:
+        - storage_nfs
 
 - name: Configure proxy
   hosts: proxy

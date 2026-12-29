@@ -23,11 +23,24 @@
     state: present
     key: "{{ ssh.public_key_to_add }}"
 
+- name: Set password for user
+  ansible.builtin.user:
+    name: "{{ ssh.user_name }}"
+    password: "{{ ssh.password_hash }}"
+  when: ssh.password_hash is defined
+
+- name: Refuse to disable root login while still connecting as root
+  ansible.builtin.assert:
+    that: ansible_user is defined and ansible_user != 'root'
+    fail_msg: "ssh.permit_root_login is 'no' but this play connects as root. Set ansible_user={{ ssh.user_name }} in inventory.ini, confirm key login and sudo work, then rerun."
+  when: ssh.permit_root_login | default('prohibit-password') == 'no'
+
 - name: Copy Secured SSHD Configuration
-  ansible.builtin.copy:
-    src: ssh_config
+  ansible.builtin.template:
+    src: sshd_config.j2
     dest: /etc/ssh/sshd_config
     owner: root
     group: root
     mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
   notify: SSHD Restart

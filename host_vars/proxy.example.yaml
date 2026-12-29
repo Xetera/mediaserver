@@ -5,6 +5,8 @@ ssh:
   user_name: proxy
   host_name: plex-proxy
   public_key_to_add: "change-me"
+  password_hash: "$6$generate-with-openssl-passwd-6"
+  permit_root_login: prohibit-password
 wireguard:
   port: 51820
   subnet: "10.0.0.1/24"
@@ -27,3 +29,14 @@ nftables:
     - "80"
     - "443"
     - "{{ wireguard.port }}"
+netdata:
+  stream_role: child
+  parent: "100.64.0.2:19999"
+  systemd_units:
+    - wg-quick@wg0.service
+    - hysteria-server.service
+    - tailscaled.service
+    - nftables.service
+    - netdata.service
+    - ssh.service
+    - fail2ban.service

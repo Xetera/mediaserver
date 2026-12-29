@@ -1,16 +1,26 @@
 # code: language=ansible
 - name: Create docker networks
   community.docker.docker_network:
-    name: "{{ item }}"
+    name: "{{ item.name }}"
     driver: bridge
+    driver_options:
+      com.docker.network.bridge.name: "{{ item.bridge }}"
   loop:
-    - authelia
-    - plex
-    - arr
-    - kopia
-    - kometa
-    - wizarr
-    - tautulli
-    - edgeshark
-    - ghost-in-da-box
-    - gostwire_default
+    - { name: authelia, bridge: br-authelia }
+    - { name: plex, bridge: br-plex }
+    - { name: arr, bridge: br-arr }
+    - { name: kopia, bridge: br-kopia }
+    - { name: kometa, bridge: br-kometa }
+    - { name: wizarr, bridge: br-wizarr }
+    - { name: tautulli, bridge: br-tautulli }
+    - { name: edgeshark, bridge: br-edgeshark }
+    - { name: ghost-in-da-box, bridge: br-ghostbox }
+    - { name: gostwire_default, bridge: br-gostwire }
+
+- name: Create isolated network for the docker socket proxy
+  community.docker.docker_network:
+    name: socket-proxy
+    driver: bridge
+    internal: true
+    driver_options:
+      com.docker.network.bridge.name: br-sockproxy
