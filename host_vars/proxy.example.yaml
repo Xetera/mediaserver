@@ -21,6 +21,7 @@ wireguard:
     persistent_keepalive: 25
 tailscale_auth_key: "[optional] change-me"
 nftables:
+  tcp_mss_clamp: 1360
   whitelisted_ips:
     - "22"
     - "80"

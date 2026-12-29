@@ -42,6 +42,13 @@ table inet firewall {
 {% endif %}
     reject
   }
+{% if nftables.tcp_mss_clamp is defined %}
+
+  chain forward {
+    type filter hook forward priority mangle; policy accept;
+    tcp flags syn tcp option maxseg size > {{ nftables.tcp_mss_clamp }} tcp option maxseg size set {{ nftables.tcp_mss_clamp }}
+  }
+{% endif %}
 }
 
 {% if nat.enabled %}
