@@ -33,7 +33,7 @@ services:
       - /mnt/nfs/torrents:/torrent-downloads
     restart: always
   sabnzbd:
-    image: lscr.io/linuxserver/sabnzbd:5.2.0
+    image: lscr.io/linuxserver/sabnzbd:5.2.1
     container_name: sabnzbd
     # we don't really care for any network separation for storage
     network_mode: host
