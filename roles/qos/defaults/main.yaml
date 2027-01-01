@@ -1,0 +1,6 @@
+qos:
+  interface: enp7s0
+  rate: 950mbit
+  priority_vlan: 4000
+  priority_rate: 850mbit
+  bulk_rate: 100mbit

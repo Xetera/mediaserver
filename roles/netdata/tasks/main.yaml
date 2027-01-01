@@ -49,6 +49,16 @@
     state: present
   when: netdata.smart | default(false)
 
+- name: Show tc classes by name, the host shapes its uplink
+  ansible.builtin.copy:
+    content: "tc_show=\"class\"\n"
+    dest: "{{ netdata_prefix }}/etc/netdata/tc-qos-helper.conf"
+    owner: root
+    group: netdata
+    mode: "0640"
+  when: qos is defined
+  notify: Restart netdata
+
 - name: Deploy collector configs
   ansible.builtin.template:
     src: "go.d/{{ item.name }}.conf.j2"

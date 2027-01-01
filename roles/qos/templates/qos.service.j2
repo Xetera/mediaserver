@@ -1,0 +1,14 @@
+[Unit]
+Description=Egress traffic shaping on {{ qos.interface }}
+After=network-online.target sys-subsystem-net-devices-{{ qos.interface }}.device
+Wants=network-online.target
+BindsTo=sys-subsystem-net-devices-{{ qos.interface }}.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/qos.sh start
+ExecStop=/usr/local/sbin/qos.sh stop
+
+[Install]
+WantedBy=multi-user.target

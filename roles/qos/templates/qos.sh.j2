@@ -1,0 +1,29 @@
+#!/bin/sh
+# Egress shaping on {{ qos.interface }}: traffic tagged with VLAN {{ qos.priority_vlan }}
+# (the private network carrying NFS) is served first, everything else, which on
+# this host is mostly seeding, only gets what is left above its guaranteed share.
+set -eu
+
+DEV="{{ qos.interface }}"
+
+stop() {
+	tc qdisc del dev "$DEV" root 2>/dev/null || true
+}
+
+start() {
+	stop
+	tc qdisc add dev "$DEV" root handle 1: htb default 20 r2q 1000
+	tc class add dev "$DEV" parent 1: classid 1:1 htb rate {{ qos.rate }} ceil {{ qos.rate }} burst 512k cburst 512k
+	tc class add dev "$DEV" parent 1:1 classid 1:10 htb rate {{ qos.priority_rate }} ceil {{ qos.rate }} prio 0 burst 512k cburst 512k quantum 60000
+	tc class add dev "$DEV" parent 1:1 classid 1:20 htb rate {{ qos.bulk_rate }} ceil {{ qos.rate }} prio 1 burst 512k cburst 512k quantum 60000
+	tc qdisc add dev "$DEV" parent 1:10 handle 10: fq_codel
+	tc qdisc add dev "$DEV" parent 1:20 handle 20: fq_codel
+	tc filter add dev "$DEV" parent 1: protocol 802.1Q prio 1 flower vlan_id {{ qos.priority_vlan }} classid 1:10
+}
+
+case "${1:-}" in
+	start) start ;;
+	stop) stop ;;
+	status) tc -s class show dev "$DEV"; tc -s filter show dev "$DEV" parent 1: ;;
+	*) echo "usage: $0 start|stop|status" >&2; exit 64 ;;
+esac

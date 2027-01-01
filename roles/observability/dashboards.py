@@ -806,6 +806,13 @@ def storage():
     g.add(ts("Stale file handles", [q(f"netdata_nfsd_filehandles_handles_persec_average{f}", "stale")], "ops", min=0), 6)
     g.add(ts("Top NFSv4 operations", [q(f"topk(8, netdata_nfsd_proc4ops_operations_persec_average{f})", "{{dimension}}")], "ops", min=0), 6)
 
+    g.row("Uplink sharing (QoS)")
+    g.add(stat("Seeding throttled", [q(f'(max_over_time(netdata_tc_qos_dropped_packets_persec_average{{{N}, dimension="bulk"}}[5m]) > bool 0) or vector(0)')], "short", mappings=mapping({0: ("no", "green"), 1: ("yes", "orange")}), desc="Bulk class dropping packets in the last 5 minutes means the private network is taking the link"), 4, 4)
+    g.add(stat("Private share of uplink", [q(f'100 * sum(netdata_tc_qos_kilobits_persec_average{{{N}, dimension="private"}}) / clamp_min(sum(netdata_tc_qos_kilobits_persec_average{{{N}, dimension=~"private|bulk"}}), 1)')], "percent", decimals=0), 4, 4)
+    g.add(ts("Uplink by class", [q(f'netdata_tc_qos_kilobits_persec_average{{{N}, dimension=~"private|bulk"}} / 1000', "{{dimension}}")], "Mbits", min=0, stack=True, desc="private is VLAN 4000 to neoxetflix (NFS), bulk is everything else, mostly seeding"), 16, 8)
+    g.add(ts("Bulk class drops", [q(f'netdata_tc_qos_dropped_packets_persec_average{{{N}, dimension="bulk"}}', "dropped")], "pps", min=0), 12, 6)
+    g.add(ts("Sent: VLAN vs total", [q(f'abs(netdata_net_net_kilobits_persec_average{{{N}, chart="net.enp7s0.4000", dimension="sent"}}) / 1000', "vlan 4000"), q(f'abs(netdata_net_net_kilobits_persec_average{{{N}, chart="net.enp7s0", dimension="sent"}}) / 1000', "enp7s0 total")], "Mbits", min=0, desc="Works without the shaper, from the interface counters"), 12, 6)
+
     g.row("Disks and filesystems")
     dev = lambda metric: lr(f"{metric}{f}", "device", "disk[a-z_]*" + D + "(.*)")
     g.add(bargauge("Filesystem usage", [q(fs_pct(f", {N}", by="family"), "{{family}}")], "percent", 100, PCT_THRESHOLDS), 8)

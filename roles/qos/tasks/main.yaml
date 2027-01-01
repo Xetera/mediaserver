@@ -1,0 +1,41 @@
+# code: language=ansible
+- name: Deploy traffic shaping script
+  ansible.builtin.template:
+    src: qos.sh.j2
+    dest: /usr/local/sbin/qos.sh
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart qos
+
+- name: Ensure /etc/iproute2 exists, newer iproute2 reads it but ships nothing there
+  ansible.builtin.file:
+    path: /etc/iproute2
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Name the shaping classes for netdata
+  ansible.builtin.template:
+    src: tc_cls.j2
+    dest: /etc/iproute2/tc_cls
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy traffic shaping unit
+  ansible.builtin.template:
+    src: qos.service.j2
+    dest: /etc/systemd/system/qos.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart qos
+
+- name: Enable traffic shaping
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    name: qos.service
+    enabled: true
+    state: started

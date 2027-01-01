@@ -70,6 +70,15 @@
       tags:
         - storage_nfs
 
+- name: Prioritise the private network over seeding on storage
+  hosts: storage
+  become: true
+  gather_facts: false
+  roles:
+    - role: qos
+      tags:
+        - qos
+
 - name: Configure proxy
   hosts: proxy
   become: true
