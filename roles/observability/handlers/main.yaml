@@ -1,0 +1,15 @@
+- name: Restart alertmanager
+  community.docker.docker_compose_v2:
+    project_src: "{{ observability_dir }}"
+    state: restarted
+    services:
+      - alertmanager
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Restart grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ observability_dir }}"
+    state: restarted
+    services:
+      - grafana
+  ignore_errors: "{{ ansible_check_mode }}"

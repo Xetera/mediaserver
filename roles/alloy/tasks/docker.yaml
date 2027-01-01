@@ -1,0 +1,46 @@
+- name: Look up groups
+  ansible.builtin.getent:
+    database: group
+
+- name: Create alloy directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "0755"
+  loop:
+    - { path: "{{ alloy_dir }}" }
+    - { path: "{{ alloy_dir }}/data", owner: "{{ alloy_uid }}", group: "{{ alloy_uid }}" }
+
+- name: Create observability network
+  community.docker.docker_network:
+    name: "{{ observability_network }}"
+    driver: bridge
+    driver_options:
+      com.docker.network.bridge.name: br-observ
+    ipam_config:
+      - subnet: "{{ observability_subnet }}"
+
+- name: Deploy alloy config
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: "{{ alloy_dir }}/config.alloy"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart alloy container
+
+- name: Deploy alloy compose file
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ alloy_dir }}/docker-compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure alloy is running
+  community.docker.docker_compose_v2:
+    project_src: "{{ alloy_dir }}"
+    remove_orphans: true
+  ignore_errors: "{{ ansible_check_mode }}"

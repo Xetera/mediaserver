@@ -22,6 +22,7 @@ qbittorrent:
 qui:
   host: "192.168.100.2"
   port: 7476
+  metrics_port: 9074
 tailscale_auth_key: "tskey-auth-..."
 nftables:
   whitelisted_sources:
@@ -32,6 +33,10 @@ nftables:
     # qui (optional)
     - dport: "7476"
       saddr: "192.168.100.0/24"
+      protocol: tcp
+    # qui metrics scraped by alloy
+    - dport: "{{ qui.metrics_port }}"
+      saddr: "{{ observability_subnet }}"
       protocol: tcp
     # sabnzbd
     - dport: "8080"
@@ -63,6 +68,8 @@ nftables:
 nat:
   enabled: false
 netdata:
+  quiet_interfaces:
+    - enp7s0
   stream_role: child
   parent: "192.168.100.1:19999"
   smart: true
@@ -75,3 +82,8 @@ netdata:
     - ssh.service
     - fail2ban.service
     - zfs*.service
+observability:
+  # where alloy ships logs and metrics (the plex host)
+  endpoint: "192.168.100.1"
+  scrape:
+    - { job: qui, address: "{{ qui.host }}:{{ qui.metrics_port }}" }

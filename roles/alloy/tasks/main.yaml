@@ -1,0 +1,7 @@
+- name: Install alloy with docker
+  ansible.builtin.include_tasks: docker.yaml
+  when: alloy_install == 'docker'
+
+- name: Install alloy from apt
+  ansible.builtin.include_tasks: deb.yaml
+  when: alloy_install == 'deb'

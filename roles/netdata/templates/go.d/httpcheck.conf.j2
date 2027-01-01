@@ -1,0 +1,6 @@
+jobs:
+{% for job in netdata.httpcheck %}
+  - name: {{ job.name }}
+    url: {{ job.url }}
+    update_every: {{ job.update_every | default(10) }}
+{% endfor %}

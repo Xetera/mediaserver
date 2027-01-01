@@ -11,6 +11,8 @@ networks:
     external: true
   tautulli:
     external: true
+  observability:
+    external: true
 
 services:
   sonarr:
@@ -20,6 +22,7 @@ services:
       PUID: 1000
       PGID: 1000
       TZ: "{{ timezone }}"
+      SONARR__SERVER__ALLOWEDHOSTS: "{{ sonarr.domain }},sonarr,sonarr.arr,localhost"
     volumes:
       - /etc/plex/services/sonarr:/config
       - "{{ nfs.target }}:/data:rslave"
@@ -46,6 +49,7 @@ services:
       PUID: 1000
       PGID: 1000
       TZ: "{{ timezone }}"
+      RADARR__SERVER__ALLOWEDHOSTS: "{{ radarr.domain }},radarr,radarr.arr,localhost"
     volumes:
       - /etc/plex/services/radarr:/config
       - "{{ nfs.target }}:/data:rslave"
@@ -72,6 +76,7 @@ services:
       PUID: 1000
       PGID: 1000
       TZ: "{{ timezone }}"
+      PROWLARR__SERVER__ALLOWEDHOSTS: "{{ prowlarr.domain }},prowlarr,prowlarr.arr,localhost"
     volumes:
       - /etc/plex/services/prowlarr:/config
     restart: always
@@ -117,6 +122,108 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+  exportarr-sonarr:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-sonarr
+    command: ["sonarr"]
+    environment:
+      PORT: 9707
+      URL: "http://sonarr:8989"
+      API_KEY: "{{ sonarr.api_key }}"
+      ENABLE_ADDITIONAL_METRICS: "true"
+    restart: unless-stopped
+    volumes:
+      - /bin/busybox:/busybox:ro
+    networks:
+      arr:
+      observability:
+    healthcheck:
+      test: ["CMD", "/busybox", "wget", "-qO", "/dev/null", "http://127.0.0.1:9707/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+  exportarr-radarr:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-radarr
+    command: ["radarr"]
+    environment:
+      PORT: 9707
+      URL: "http://radarr:7878"
+      API_KEY: "{{ radarr.api_key }}"
+      ENABLE_ADDITIONAL_METRICS: "true"
+    restart: unless-stopped
+    volumes:
+      - /bin/busybox:/busybox:ro
+    networks:
+      arr:
+      observability:
+    healthcheck:
+      test: ["CMD", "/busybox", "wget", "-qO", "/dev/null", "http://127.0.0.1:9707/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+  exportarr-prowlarr:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-prowlarr
+    command: ["prowlarr"]
+    environment:
+      PORT: 9707
+      URL: "http://prowlarr:9696"
+      API_KEY: "{{ prowlarr.api_key }}"
+    restart: unless-stopped
+    volumes:
+      - /bin/busybox:/busybox:ro
+    networks:
+      arr:
+      observability:
+    healthcheck:
+      test: ["CMD", "/busybox", "wget", "-qO", "/dev/null", "http://127.0.0.1:9707/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+  exportarr-bazarr:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-bazarr
+    command: ["bazarr"]
+    environment:
+      PORT: 9707
+      URL: "http://bazarr:6767"
+      API_KEY: "{{ bazarr.api_key }}"
+    restart: unless-stopped
+    volumes:
+      - /bin/busybox:/busybox:ro
+    networks:
+      arr:
+      observability:
+    healthcheck:
+      test: ["CMD", "/busybox", "wget", "-qO", "/dev/null", "http://127.0.0.1:9707/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+  exportarr-sabnzbd:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-sabnzbd
+    command: ["sabnzbd"]
+    environment:
+      PORT: 9707
+      URL: "{{ sabnzbd.url }}"
+      API_KEY: "{{ sabnzbd.api_key }}"
+    restart: unless-stopped
+    volumes:
+      - /bin/busybox:/busybox:ro
+    networks:
+      arr:
+      observability:
+    healthcheck:
+      test: ["CMD", "/busybox", "wget", "-qO", "/dev/null", "http://127.0.0.1:9707/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
   seerr:
     image: ghcr.io/seerr-team/seerr:v3.5.2
     init: true
@@ -140,7 +247,7 @@ services:
       traefik.http.middlewares.overseerr-noindex.headers.customresponseheaders.X-Robots-Tag: noindex
       traefik.http.routers.overseerr.middlewares: overseerr-noindex@docker
     healthcheck:
-      test: wget http://localhost:5055/api/v1/status -qO /dev/null || exit 1
+      test: wget http://127.0.0.1:5055/api/v1/settings/public -qO /dev/null || exit 1
       interval: 10s
       timeout: 5s
       retries: 3
@@ -168,7 +275,7 @@ services:
       traefik.http.routers.tautulli.tls: true
       # traefik.http.routers.tautulli.middlewares: "authelia@docker"
     healthcheck:
-      test: wget http://127.0.0.1:8181/api/v1/status -qO /dev/null || exit 1
+      test: wget http://127.0.0.1:8181/status -qO /dev/null || exit 1
       interval: 10s
       timeout: 5s
       retries: 3
@@ -220,6 +327,12 @@ services:
     networks:
       arr:
       kometa:
+    healthcheck:
+      test: pgrep -f kometa.py > /dev/null || exit 1
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 1m
   plexautolanguages:
     image: remirigal/plex-auto-languages:v1.2.3
     restart: unless-stopped
@@ -244,3 +357,9 @@ services:
       plex:
     volumes:
       - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: grep -qsa -e "PlexAniSyn[c]" -e "slee[p]" /proc/[0-9]*/cmdline || exit 1
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 1m

@@ -3,3 +3,19 @@
     name: netdata
     state: restarted
   ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Remove existing claim
+  ansible.builtin.file:
+    path: "{{ netdata_prefix }}/var/lib/netdata/cloud.d/{{ item }}"
+    state: absent
+  loop:
+    - claimed_id
+    - cloud.conf
+  listen: Reclaim netdata node
+
+- name: Restart netdata after reclaim
+  ansible.builtin.systemd_service:
+    name: netdata
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"
+  listen: Reclaim netdata node

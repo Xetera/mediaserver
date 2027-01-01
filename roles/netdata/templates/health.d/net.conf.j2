@@ -1,0 +1,37 @@
+# Overrides the stock 1m_*_traffic_overflow templates so that interfaces carrying
+# bulk NFS traffic between the hosts do not raise an alert every time Plex reads
+# the library at line rate. Everything else in the stock net.conf stays active.
+
+   template: 1m_received_traffic_overflow
+         on: net.net
+      class: Utilization
+       type: System
+  component: Network
+host labels: _os=linux freebsd windows
+chart labels: device=!{{ netdata.quiet_interfaces | join(' !') }} *
+     lookup: average -1m unaligned absolute of received
+       calc: ($interface_speed > 0) ? ($this * 100 / ($interface_speed * 1000)) : ( nan )
+      units: %
+      every: 10s
+       warn: $this > (($status >= $WARNING)  ? (85) : (90))
+      delay: up 1m down 1m multiplier 1.5 max 1h
+    summary: System network interface ${label:device} inbound utilization
+       info: Average inbound utilization for the network interface ${label:device} over the last minute
+         to: silent
+
+   template: 1m_sent_traffic_overflow
+         on: net.net
+      class: Utilization
+       type: System
+  component: Network
+host labels: _os=linux freebsd windows
+chart labels: device=!{{ netdata.quiet_interfaces | join(' !') }} *
+     lookup: average -1m unaligned absolute of sent
+       calc: ($interface_speed > 0) ? ($this * 100 / ($interface_speed * 1000)) : ( nan )
+      units: %
+      every: 10s
+       warn: $this > (($status >= $WARNING)  ? (85) : (90))
+      delay: up 1m down 1m multiplier 1.5 max 1h
+    summary: System network interface ${label:device} outbound utilization
+       info: Average outbound utilization for the network interface ${label:device} over the last minute
+         to: silent

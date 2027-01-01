@@ -1,0 +1,13 @@
+[exporting:global]
+    enabled = yes
+    update every = 10
+
+[prometheus_remote_write:victoriametrics]
+    enabled = yes
+    destination = {{ netdata.remote_write }}
+    remote write URL path = /api/v1/write
+    update every = 10
+    data source = average
+    send names instead of ids = yes
+    send hosts matching = *
+    send charts matching = *

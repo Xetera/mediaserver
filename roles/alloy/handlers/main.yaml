@@ -1,0 +1,13 @@
+- name: Restart alloy container
+  community.docker.docker_compose_v2:
+    project_src: "{{ alloy_dir }}"
+    state: restarted
+    services:
+      - alloy
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Restart alloy service
+  ansible.builtin.systemd_service:
+    name: alloy
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"

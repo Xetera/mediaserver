@@ -1,0 +1,6 @@
+[global]
+    url = https://app.netdata.cloud
+    token = {{ netdata_claim_token }}
+{% if netdata_claim_rooms | default('') != '' %}
+    rooms = {{ netdata_claim_rooms }}
+{% endif %}

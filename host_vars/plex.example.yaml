@@ -31,6 +31,16 @@ nftables:
     - dport: "19999"
       saddr: "100.64.0.1/32"
       protocol: tcp
+    # victoriametrics/victorialogs ingestion from alloy and netdata
+    - dport: "{ 8428, 9428 }"
+      saddr: "{{ observability_subnet }}"
+      protocol: tcp
+    - dport: "{ 8428, 9428 }"
+      saddr: "192.168.100.0/24"
+      protocol: tcp
+    - dport: "{ 8428, 9428 }"
+      saddr: "100.64.0.0/10"
+      protocol: tcp
   whitelisted_ips:
     - "22"
     - "80"
@@ -45,6 +55,7 @@ radarr:
   api_key: "..."
 prowlarr:
   domain: "prowlarr.example.com"
+  api_key: "..."
 traefik:
   domain: "traefik.example.com"
 tautulli:
@@ -52,12 +63,16 @@ tautulli:
   api_key: "..."
 sabnzbd:
   domain: "sabnzbd.example.com"
+  # sabnzbd runs on the storage host
+  url: "http://192.168.100.2:8080"
+  api_key: "..."
 overseerr:
   domain: "overseerr.example.com"
 seerr:
   domain: "seerr.example.com"
 bazarr:
   domain: "bazarr.example.com"
+  api_key: "..."
 wizarr:
   domain: "wizarr.example.com"
 kopia:
@@ -73,8 +88,33 @@ plex:
   internal_url: "http://wireguard:32400"
   domain: "plex.example.com"
   token: "..."
+grafana:
+  domain: "grafana.example.com"
+  admin_password: "change-me"
+# this host runs victoriametrics, victorialogs, vmalert, alertmanager and grafana
+observability:
+  endpoint: host.docker.internal
+  stack: true
+  # extra prometheus targets alloy scrapes on the observability docker network
+  scrape:
+    - { job: sonarr, address: "exportarr-sonarr:9707", interval: 2m, timeout: 90s }
+    - { job: radarr, address: "exportarr-radarr:9707" }
+    - { job: prowlarr, address: "exportarr-prowlarr:9707" }
+    - { job: bazarr, address: "exportarr-bazarr:9707" }
+    - { job: sabnzbd, address: "exportarr-sabnzbd:9707" }
+    - { job: kopia, address: "kopia:51516" }
+    - { job: authelia, address: "authelia:9959" }
 netdata:
+  quiet_interfaces:
+    - enp5s0
   domain: "netdata.example.com"
+  # netdata parent exports every host's metrics to victoriametrics
+  remote_write: "127.0.0.1:8428"
+  # netdata alerts are posted to alertmanager instead of pushover
+  alertmanager: "http://127.0.0.1:9093"
+  httpcheck:
+    - name: victoriametrics
+      url: http://127.0.0.1:8428/health
   stream_role: parent
   stream_allow_from: "192.168.100.* 100.*"
   smart: true

@@ -1,0 +1,7 @@
+alloy_install: docker
+alloy_version: v1.23.0
+alloy_dir: /etc/alloy
+alloy_log_level: warn
+alloy_journal_max_age: 12h
+alloy_uid: 473
+observability_network: observability

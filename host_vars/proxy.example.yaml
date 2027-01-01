@@ -40,3 +40,8 @@ netdata:
     - netdata.service
     - ssh.service
     - fail2ban.service
+observability:
+  # where alloy ships logs and metrics (the plex host over tailscale)
+  endpoint: "100.64.0.2"
+# no docker on the proxy, install alloy from the grafana apt repository
+alloy_install: deb

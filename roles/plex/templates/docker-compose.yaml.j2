@@ -16,13 +16,15 @@ networks:
     external: true
   socket-proxy:
     external: true
+  observability:
+    external: true
 
 services:
   socket-proxy:
     image: wollomatic/socket-proxy:1.14.0
     container_name: socket-proxy
     restart: unless-stopped
-    user: "65534:{{ getent_group.docker[1] }}"
+    user: "65534:{{ ansible_facts.getent_group.docker[1] }}"
     mem_limit: 64M
     read_only: true
     cap_drop:
@@ -87,6 +89,7 @@ services:
       kopia:
       wizarr:
       edgeshark:
+      observability:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     labels:
@@ -114,6 +117,7 @@ services:
     networks:
       authelia:
       arr:
+      observability:
     environment:
       PUID: 1000
       PGID: 1000
@@ -154,6 +158,13 @@ services:
       - --metrics-listen-addr=0.0.0.0:51516
     networks:
       kopia:
+      observability:
+    healthcheck:
+      test: curl -fsS -o /dev/null http://127.0.0.1:51515/ || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     labels:
       traefik.enable: true
       traefik.docker.network: kopia

@@ -2,13 +2,15 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json
 services:
   qui:
-    image: ghcr.io/autobrr/qui:v1.40.0
+    image: ghcr.io/autobrr/qui:v1.41.0
     container_name: qui
     network_mode: host
     environment:
       QUI__HOST: "{{ qui.host }}"
       QUI__PORT: "{{ qui.port }}"
-      QUI__METRICS: "true"
+      QUI__METRICS_ENABLED: "true"
+      QUI__METRICS_HOST: "{{ qui.host }}"
+      QUI__METRICS_PORT: "{{ qui.metrics_port }}"
     volumes:
       - /etc/storage/services/qui:/config
     restart: always
@@ -32,6 +34,12 @@ services:
       - /etc/storage/services/qbittorrent:/config
       - /mnt/nfs/torrents:/torrent-downloads
     restart: always
+    healthcheck:
+      test: curl -fsS -o /dev/null http://127.0.0.1:{{ qbittorrent.webui_port }} || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
   sabnzbd:
     image: lscr.io/linuxserver/sabnzbd:5.2.0
     container_name: sabnzbd

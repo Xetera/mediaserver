@@ -1,0 +1,4 @@
+sabnzbd_settings:
+  inet_exposure: 4
+  verify_xff_header: 1
+  xff_trusted_hosts: "192.168.100.1, ::ffff:192.168.100.1"

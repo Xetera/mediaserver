@@ -1,0 +1,12 @@
+jobs:
+{% for job in netdata.prometheus %}
+  - name: {{ job.name }}
+    url: {{ job.url }}
+{% if job.allow is defined %}
+    selector:
+      allow:
+{% for pattern in job.allow %}
+        - {{ pattern }}
+{% endfor %}
+{% endif %}
+{% endfor %}

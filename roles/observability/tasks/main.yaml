@@ -1,0 +1,89 @@
+- name: Create observability directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - { path: "{{ observability_dir }}" }
+    - { path: "{{ observability_dir }}/victoriametrics" }
+    - { path: "{{ observability_dir }}/victorialogs" }
+    - { path: "{{ observability_dir }}/vmalert" }
+    - { path: "{{ observability_dir }}/alertmanager" }
+    - { path: "{{ observability_dir }}/alertmanager/data", owner: "65534", group: "65534" }
+    - { path: "{{ observability_dir }}/grafana" }
+    - { path: "{{ observability_dir }}/grafana/data", owner: "472", group: "472" }
+    - { path: "{{ observability_dir }}/grafana/provisioning" }
+    - { path: "{{ observability_dir }}/grafana/provisioning/datasources" }
+    - { path: "{{ observability_dir }}/grafana/provisioning/dashboards" }
+    - { path: "{{ observability_dir }}/grafana/dashboards" }
+
+- name: Create observability network
+  community.docker.docker_network:
+    name: "{{ observability_network }}"
+    driver: bridge
+    driver_options:
+      com.docker.network.bridge.name: br-observ
+    ipam_config:
+      - subnet: "{{ observability_subnet }}"
+
+- name: Deploy alertmanager config
+  ansible.builtin.template:
+    src: alertmanager.yaml.j2
+    dest: "{{ observability_dir }}/alertmanager/alertmanager.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart alertmanager
+
+- name: Deploy vmalert rules
+  ansible.builtin.template:
+    src: "vmalert/{{ item }}.j2"
+    dest: "{{ observability_dir }}/vmalert/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - pipeline.yaml
+
+- name: Deploy grafana datasources
+  ansible.builtin.template:
+    src: grafana/datasources.yaml.j2
+    dest: "{{ observability_dir }}/grafana/provisioning/datasources/datasources.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Deploy grafana dashboard provider
+  ansible.builtin.copy:
+    src: grafana/dashboards.yaml
+    dest: "{{ observability_dir }}/grafana/provisioning/dashboards/dashboards.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Deploy grafana dashboards
+  ansible.builtin.copy:
+    src: grafana/dashboards/
+    dest: "{{ observability_dir }}/grafana/dashboards/"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+
+- name: Deploy observability compose file
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ observability_dir }}/docker-compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure observability stack is running
+  community.docker.docker_compose_v2:
+    project_src: "{{ observability_dir }}"
+    remove_orphans: true
+  ignore_errors: "{{ ansible_check_mode }}"

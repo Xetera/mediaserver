@@ -1,0 +1,25 @@
+groups:
+  - name: pipeline
+    interval: 1m
+    rules:
+      - alert: NetdataMetricsStale
+        expr: max by (instance) (lag({__name__=~"netdata_system_cpu.*"}[30m])) > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "netdata stopped exporting metrics for {% raw %}{{ $labels.instance }}{% endraw %}"
+      - alert: AlloyMetricsStale
+        expr: max by (node) (lag(up{job="alloy"}[30m])) > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "alloy stopped reporting from {% raw %}{{ $labels.node }}{% endraw %}"
+      - alert: StackTargetDown
+        expr: up{job!="alloy"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{% raw %}{{ $labels.job }}{% endraw %} metrics endpoint is down"

@@ -42,6 +42,11 @@ table inet firewall {
 {% endif %}
     reject
   }
+
+  chain prerouting {
+    type filter hook prerouting priority -450; policy accept;
+    meta nfproto ipv6 exthdr frag exists counter drop
+  }
 {% if nftables.tcp_mss_clamp is defined %}
 
   chain forward {

@@ -1,8 +1,47 @@
 SEND_EMAIL="NO"
-{% if netdata.stream_role == 'parent' and pushover_token | default('') != '' %}
+{% if netdata.stream_role == 'parent' and pushover_token | default('') != '' and netdata.alertmanager is not defined %}
 SEND_PUSHOVER="YES"
 PUSHOVER_APP_TOKEN="{{ pushover_token }}"
 DEFAULT_RECIPIENT_PUSHOVER="{{ pushover_user }}"
 {% else %}
 SEND_PUSHOVER="NO"
+{% endif %}
+{% if netdata.alertmanager is defined %}
+SEND_CUSTOM="YES"
+DEFAULT_RECIPIENT_CUSTOM="alertmanager"
+
+custom_sender() {
+  local starts_at ends_at payload
+
+  case "${status}" in
+    WARNING|CRITICAL)
+      ends_at="$(date -u -d "+{{ netdata.alertmanager_ttl | default('90 minutes') }}" "+%Y-%m-%dT%H:%M:%SZ")"
+      ;;
+    CLEAR)
+      ends_at="$(date -u "+%Y-%m-%dT%H:%M:%SZ")"
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+
+  json_escape() {
+    printf '%s' "${1}" | tr -d '\n\r' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+  }
+
+  starts_at="$(date -u -d "@${when}" "+%Y-%m-%dT%H:%M:%SZ")"
+  payload="$(printf '[{"labels":{"alertname":"%s","node":"%s","chart":"%s","source":"netdata"},"annotations":{"severity":"%s","summary":"%s","description":"%s","value":"%s"},"startsAt":"%s","endsAt":"%s","generatorURL":"%s"}]' \
+    "$(json_escape "${name}")" \
+    "$(json_escape "${host}")" \
+    "$(json_escape "${chart}")" \
+    "$(json_escape "${status}")" \
+    "$(json_escape "${summary}")" \
+    "$(json_escape "${info}")" \
+    "$(json_escape "${value_string}")" \
+    "${starts_at}" \
+    "${ends_at}" \
+    "https://{{ netdata.domain }}")"
+
+  "${curl}" -fsS -o /dev/null -X POST -H 'Content-Type: application/json' --data "${payload}" "{{ netdata.alertmanager }}/api/v2/alerts"
+}
 {% endif %}

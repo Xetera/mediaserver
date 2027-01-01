@@ -8,3 +8,5 @@ netdata_claim_token: ""
 netdata_claim_rooms: ""
 pushover_token: ""
 pushover_user: ""
+# fixed subnet for the observability docker network, allowed through nftables on the plex host
+observability_subnet: "172.16.100.0/24"

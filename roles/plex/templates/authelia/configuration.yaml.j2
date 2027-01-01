@@ -6,6 +6,8 @@
 
 server:
   address: 'tcp://:80'
+  buffers:
+    read: 32768
   endpoints:
     authz:
       forward-auth:
@@ -13,6 +15,11 @@ server:
 
 log:
   level: 'debug'
+
+telemetry:
+  metrics:
+    enabled: true
+    address: 'tcp://:9959/metrics'
 
 totp:
   issuer: 'authelia.com'

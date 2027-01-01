@@ -88,3 +88,22 @@
     - role: plex
       tags:
         - docker
+
+- name: Deploy observability stack
+  hosts: plex
+  become: true
+  gather_facts: true
+  roles:
+    - role: observability
+      tags:
+        - observability
+
+- name: Deploy alloy
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: alloy
+      tags:
+        - alloy
+        - observability

@@ -1,0 +1,136 @@
+logging {
+	level  = "{{ alloy_log_level }}"
+	format = "logfmt"
+}
+
+loki.write "victorialogs" {
+	endpoint {
+		url = "http://{{ observability.endpoint }}:9428/insert/loki/api/v1/push"
+	}
+
+	external_labels = {
+		node = "{{ ansible_facts.hostname }}",
+	}
+}
+
+loki.relabel "journal" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		target_label  = "unit"
+	}
+
+	rule {
+		source_labels = ["__journal_syslog_identifier"]
+		target_label  = "identifier"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+
+	rule {
+		source_labels = ["__journal__transport"]
+		target_label  = "transport"
+	}
+}
+
+loki.source.journal "system" {
+	path          = "/var/log/journal"
+	max_age       = "{{ alloy_journal_max_age }}"
+	relabel_rules = loki.relabel.journal.rules
+	labels        = {job = "journal"}
+	forward_to    = [loki.write.victorialogs.receiver]
+}
+{% if alloy_install == 'docker' %}
+
+discovery.docker "containers" {
+	host = "tcp://alloy-socket-proxy:2375"
+}
+
+discovery.relabel "containers" {
+	targets = discovery.docker.containers.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		target_label  = "compose_project"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "compose_service"
+	}
+}
+
+loki.source.docker "containers" {
+	host       = "tcp://alloy-socket-proxy:2375"
+	targets    = discovery.relabel.containers.output
+	labels     = {job = "docker"}
+	forward_to = [loki.write.victorialogs.receiver]
+}
+{% endif %}
+
+prometheus.remote_write "victoriametrics" {
+	endpoint {
+		url = "http://{{ observability.endpoint }}:8428/api/v1/write"
+	}
+
+	external_labels = {
+		node = "{{ ansible_facts.hostname }}",
+	}
+}
+
+prometheus.exporter.self "alloy" { }
+
+prometheus.scrape "alloy" {
+	targets    = prometheus.exporter.self.alloy.targets
+	job_name   = "alloy"
+	forward_to = [prometheus.remote_write.victoriametrics.receiver]
+}
+{% if observability.scrape is defined %}
+{% set shared = observability.scrape | rejectattr('interval', 'defined') | list %}
+{% if shared %}
+
+prometheus.scrape "services" {
+	targets = [
+{%- for target in shared %}
+		{"__address__" = "{{ target.address }}", "job" = "{{ target.job }}", "instance" = "{{ target.instance | default(target.job) }}"{% if target.node is defined %}, "node" = "{{ target.node }}"{% endif %}{% if target.path is defined %}, "__metrics_path__" = "{{ target.path }}"{% endif %}},
+{%- endfor %}
+	]
+	forward_to = [prometheus.remote_write.victoriametrics.receiver]
+}
+{% endif %}
+{% for target in observability.scrape | selectattr('interval', 'defined') %}
+
+prometheus.scrape "services_{{ target.job | replace('-', '_') }}" {
+	targets = [
+		{"__address__" = "{{ target.address }}", "job" = "{{ target.job }}", "instance" = "{{ target.instance | default(target.job) }}"{% if target.node is defined %}, "node" = "{{ target.node }}"{% endif %}{% if target.path is defined %}, "__metrics_path__" = "{{ target.path }}"{% endif %}},
+	]
+	scrape_interval = "{{ target.interval }}"
+	scrape_timeout  = "{{ target.timeout | default(target.interval) }}"
+	forward_to      = [prometheus.remote_write.victoriametrics.receiver]
+}
+{% endfor %}
+{% endif %}
+{% if observability.stack | default(false) %}
+
+prometheus.scrape "stack" {
+	targets = [
+		{"__address__" = "traefik:81", "job" = "traefik", "instance" = "traefik"},
+		{"__address__" = "host.docker.internal:8428", "job" = "victoriametrics", "instance" = "victoriametrics"},
+		{"__address__" = "host.docker.internal:9428", "job" = "victorialogs", "instance" = "victorialogs"},
+		{"__address__" = "vmalert:8880", "job" = "vmalert", "instance" = "vmalert"},
+		{"__address__" = "alertmanager:9093", "job" = "alertmanager", "instance" = "alertmanager"},
+		{"__address__" = "grafana:3000", "job" = "grafana", "instance" = "grafana"},
+	]
+	forward_to = [prometheus.remote_write.victoriametrics.receiver]
+}
+{% endif %}

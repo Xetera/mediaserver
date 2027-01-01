@@ -4,6 +4,7 @@
   ansible.builtin.package:
     name:
       - nfs-common
+      - busybox-static
     state: present
 
 - name: Copy lazydocker install script

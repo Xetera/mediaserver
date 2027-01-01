@@ -3,6 +3,7 @@
   community.docker.docker_network:
     name: "{{ item.name }}"
     driver: bridge
+    internal: "{{ item.internal | default(false) }}"
     driver_options:
       com.docker.network.bridge.name: "{{ item.bridge }}"
   loop:
@@ -14,7 +15,7 @@
     - { name: wizarr, bridge: br-wizarr }
     - { name: tautulli, bridge: br-tautulli }
     - { name: edgeshark, bridge: br-edgeshark }
-    - { name: ghost-in-da-box, bridge: br-ghostbox }
+    - { name: ghost-in-da-box, bridge: br-ghostbox, internal: true }
     - { name: gostwire_default, bridge: br-gostwire }
 
 - name: Create isolated network for the docker socket proxy
@@ -24,3 +25,12 @@
     internal: true
     driver_options:
       com.docker.network.bridge.name: br-sockproxy
+
+- name: Create observability network
+  community.docker.docker_network:
+    name: observability
+    driver: bridge
+    driver_options:
+      com.docker.network.bridge.name: br-observ
+    ipam_config:
+      - subnet: "{{ observability_subnet }}"

@@ -32,6 +32,12 @@ services:
       - NET_ADMIN # readin' more than enough tables...
     # Essential since we need full PID view.
     pid: host
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:5000/ || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       edgeshark:
       00-default:
@@ -50,13 +56,10 @@ networks:
     external: true
   # this is the usual the project's default network, for which ports can be
   # exposed.
-  ghost-in-da-box:
-    external: true
-  gostwire_default:
-    external: true
   00-default:
     name: gostwire_default
+    external: true
   # host-internal network without any exposed ports.
   99-ghost-in-da-box:
     name: ghost-in-da-box
-    internal: true
+    external: true

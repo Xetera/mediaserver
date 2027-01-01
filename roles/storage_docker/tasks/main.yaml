@@ -42,3 +42,38 @@
     remove_orphans: true
     files:
       - docker-compose.yaml
+
+- name: Check whether sabnzbd.ini needs changes
+  community.general.ini_file:
+    path: /etc/storage/services/sabnzbd/sabnzbd.ini
+    section: misc
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop: "{{ sabnzbd_settings | dict2items }}"
+  check_mode: true
+  register: sabnzbd_ini_check
+
+- name: Stop sabnzbd before editing its config, it rewrites sabnzbd.ini on shutdown
+  community.docker.docker_compose_v2:
+    project_src: /etc/storage
+    services:
+      - sabnzbd
+    state: stopped
+  when: sabnzbd_ini_check is changed
+
+- name: Apply sabnzbd settings
+  community.general.ini_file:
+    path: /etc/storage/services/sabnzbd/sabnzbd.ini
+    section: misc
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop: "{{ sabnzbd_settings | dict2items }}"
+  when: sabnzbd_ini_check is changed
+
+- name: Start sabnzbd
+  community.docker.docker_compose_v2:
+    project_src: /etc/storage
+    services:
+      - sabnzbd
+    state: present
+  when: sabnzbd_ini_check is changed

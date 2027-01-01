@@ -1,0 +1,76 @@
+# code: language=yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json
+networks:
+  {{ observability_network }}:
+    external: true
+  alloy-socket:
+    internal: true
+
+services:
+  alloy-socket-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    container_name: alloy-socket-proxy
+    restart: unless-stopped
+    user: "65534:{{ ansible_facts.getent_group.docker[1] }}"
+    mem_limit: 64M
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    command:
+      - "-loglevel=info"
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=alloy"
+      - '-allowGET=/v1\..{1,2}/(version|info|containers/.*|networks.*|events.*)'
+      - "-allowHEAD=/_ping"
+      - "-allowhealthcheck"
+      - "-watchdoginterval=3600"
+      - "-stoponwatchdog"
+      - "-shutdowngracetime=5"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      alloy-socket:
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 2
+
+  alloy:
+    image: grafana/alloy:{{ alloy_version }}
+    container_name: alloy
+    restart: unless-stopped
+    user: "{{ alloy_uid }}:{{ ansible_facts.getent_group['systemd-journal'][1] }}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    volumes:
+      - {{ alloy_dir }}/config.alloy:/etc/alloy/config.alloy:ro
+      - {{ alloy_dir }}/data:/var/lib/alloy/data
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    networks:
+      {{ observability_network }}:
+      alloy-socket:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - 127.0.0.1:12345:12345
+    depends_on:
+      alloy-socket-proxy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

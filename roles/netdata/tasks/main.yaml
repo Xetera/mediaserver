@@ -61,6 +61,34 @@
     - { name: systemdunits, enabled: "{{ netdata.systemd_units is defined }}" }
     - { name: filecheck, enabled: "{{ netdata.check_dirs is defined }}" }
     - { name: smartctl, enabled: "{{ netdata.smart | default(false) }}" }
+    - { name: httpcheck, enabled: "{{ netdata.httpcheck is defined }}" }
+    - { name: prometheus, enabled: "{{ netdata.prometheus is defined }}" }
+  notify: Restart netdata
+
+- name: Deploy exporting config
+  ansible.builtin.template:
+    src: exporting.conf.j2
+    dest: "{{ netdata_prefix }}/etc/netdata/exporting.conf"
+    owner: root
+    group: netdata
+    mode: "0640"
+  when: netdata.remote_write is defined
+  notify: Restart netdata
+
+- name: Repeat alert notifications while they stay raised
+  community.general.ini_file:
+    path: "{{ netdata_prefix }}/etc/netdata/netdata.conf"
+    section: health
+    option: "default repeat {{ item }}"
+    value: "{{ netdata.alertmanager_repeat | default('1h') }}"
+    no_extra_spaces: false
+    owner: root
+    group: netdata
+    mode: "0640"
+  loop:
+    - warning
+    - critical
+  when: netdata.alertmanager is defined
   notify: Restart netdata
 
 - name: Deploy alert definitions
@@ -75,19 +103,23 @@
     - { name: systemdunits, enabled: "{{ netdata.systemd_units is defined }}" }
     - { name: filecheck, enabled: "{{ netdata.check_dirs is defined }}" }
     - { name: smartctl, enabled: "{{ netdata.smart | default(false) }}" }
+    - { name: net, enabled: "{{ netdata.quiet_interfaces is defined }}" }
   notify: Restart netdata
 
-- name: Check claim state
-  ansible.builtin.stat:
-    path: "{{ netdata_prefix }}/var/lib/netdata/cloud.d/claimed_id"
-  register: netdata_claimed
-
-- name: Claim node to Netdata Cloud
-  ansible.builtin.command: >
-    /usr/local/src/netdata-kickstart.sh
-    --non-interactive --claim-only
-    --claim-token {{ netdata_claim_token }}
-    --claim-rooms {{ netdata_claim_rooms }}
-  when: netdata_claim_token | default('') != '' and not netdata_claimed.stat.exists
-  changed_when: true
+- name: Deploy claim config
+  ansible.builtin.template:
+    src: claim.conf.j2
+    dest: "{{ netdata_prefix }}/etc/netdata/claim.conf"
+    owner: root
+    group: netdata
+    mode: "0640"
+  when: netdata_claim_token | default('') != ''
   no_log: true
+  notify: Reclaim netdata node
+
+- name: Force reclaim
+  ansible.builtin.debug:
+    msg: Dropping the existing claim so the node reclaims with the configured token
+  changed_when: true
+  when: netdata_claim_token | default('') != '' and netdata_force_reclaim | default(false) | bool
+  notify: Reclaim netdata node

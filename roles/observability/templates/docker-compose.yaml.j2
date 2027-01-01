@@ -1,0 +1,141 @@
+# code: language=yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json
+networks:
+  {{ observability_network }}:
+    external: true
+
+services:
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:{{ victoriametrics_version }}
+    container_name: victoriametrics
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod={{ observability_metrics_retention }}
+      - -httpListenAddr=:8428
+    volumes:
+      - {{ observability_dir }}/victoriametrics:/storage
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:8428/health || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:{{ victorialogs_version }}
+    container_name: victorialogs
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod={{ observability_logs_retention }}
+      - -httpListenAddr=:9428
+    volumes:
+      - {{ observability_dir }}/victorialogs:/storage
+    healthcheck:
+      test: ["CMD", "/victoria-logs-prod", "-healthcheck", "-httpListenAddr=:9428"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  vmalert:
+    image: victoriametrics/vmalert:{{ vmalert_version }}
+    container_name: vmalert
+    restart: unless-stopped
+    command:
+      - -datasource.url=http://host.docker.internal:8428
+      - -remoteWrite.url=http://host.docker.internal:8428
+      - -remoteRead.url=http://host.docker.internal:8428
+      - -notifier.url=http://alertmanager:9093
+      - -rule=/etc/vmalert/*.yaml
+      - -configCheckInterval=1m
+      - -external.url=https://{{ grafana.domain }}
+      - -httpListenAddr=:8880
+    volumes:
+      - {{ observability_dir }}/vmalert:/etc/vmalert:ro
+    networks:
+      {{ observability_network }}:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - victoriametrics
+      - alertmanager
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:8880/health || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  alertmanager:
+    image: prom/alertmanager:{{ alertmanager_version }}
+    container_name: alertmanager
+    restart: unless-stopped
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yaml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+    volumes:
+      - {{ observability_dir }}/alertmanager/alertmanager.yaml:/etc/alertmanager/alertmanager.yaml:ro
+      - {{ observability_dir }}/alertmanager/data:/alertmanager
+    networks:
+      {{ observability_network }}:
+    ports:
+      - 127.0.0.1:9093:9093
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:9093/-/healthy || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  grafana:
+    image: grafana/grafana-oss:{{ grafana_version }}
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      TZ: "{{ timezone }}"
+      GF_SERVER_ROOT_URL: "https://{{ grafana.domain }}"
+      GF_SECURITY_ADMIN_USER: "{{ authelia.username }}"
+      GF_SECURITY_ADMIN_PASSWORD: "{{ grafana.admin_password }}"
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: Remote-User
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_HEADERS: "Name:Remote-Name Email:Remote-Email"
+      GF_AUTH_PROXY_ENABLE_LOGIN_TOKEN: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Admin
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_INSTALL_PLUGINS: victoriametrics-metrics-datasource,victoriametrics-logs-datasource
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/overview.json
+    volumes:
+      - {{ observability_dir }}/grafana/data:/var/lib/grafana
+      - {{ observability_dir }}/grafana/provisioning:/etc/grafana/provisioning:ro
+      - {{ observability_dir }}/grafana/dashboards:/etc/grafana/dashboards:ro
+    networks:
+      {{ observability_network }}:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    labels:
+      traefik.enable: true
+      traefik.docker.network: {{ observability_network }}
+      traefik.http.routers.grafana.rule: Host(`{{ grafana.domain }}`)
+      traefik.http.services.grafana.loadbalancer.server.port: 3000
+      traefik.http.routers.grafana.tls: true
+      traefik.http.routers.grafana.middlewares: "authelia@docker"
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:3000/api/health || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
